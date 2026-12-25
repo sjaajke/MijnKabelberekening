@@ -24,8 +24,59 @@ import '../models/leiding_node.dart';
 import '../models/resultaten.dart';
 import '../data/materiaal_data.dart';
 import '../data/catalogus.dart' show adersLabel;
+import 'verjonging.dart';
 
-String berekeningRapportTekst(Invoer inv, Resultaten r, AppLocalizations l10n) {
+/// Bestandsnaam voor een geëxporteerd rapport:
+/// `Kabelberekening_Naam_dd-mm-jjjj_uu-mm.extensie`.
+/// Tekens die niet in bestandsnamen mogen worden een streepje; zonder [naam]
+/// vervalt dat deel.
+String rapportBestandsnaam(String naam, String extensie, {DateTime? moment}) {
+  final t = moment ?? DateTime.now();
+  String twee(int v) => v.toString().padLeft(2, '0');
+  final veilig =
+      naam.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '-').trim();
+  return [
+    'Kabelberekening',
+    if (veilig.isNotEmpty) veilig,
+    '${twee(t.day)}-${twee(t.month)}-${t.year}',
+    '${twee(t.hour)}-${twee(t.minute)}.$extensie',
+  ].join('_');
+}
+
+/// Standaardbreedte (in tekens) van de labelkolom in de tekstrapporten.
+const rapportKolom1 = 26;
+
+/// Reden waarom de verjongingstoets een positief eindoordeel in de weg staat;
+/// null als de verjonging is toegestaan.
+String? verjongingAfkeurTekst(VerjongingResultaat r, AppLocalizations l10n) {
+  final beveiliging =
+      switch (r.conclusie) {
+        VerjongingConclusie.toegestaanZonderBeveiliging ||
+        VerjongingConclusie.toegestaanMetP2 =>
+          null,
+        VerjongingConclusie.afwijkingDrieMeter => l10n.verjConclAfwijking,
+        VerjongingConclusie.kortsluitbeveiligingNodig => l10n.verjConclKortsluit,
+        VerjongingConclusie.overbelastingbeveiligingNodig =>
+          l10n.verjConclOverbelasting,
+        VerjongingConclusie.nietVolledigGetoetst => l10n.verjConclOnvolledig,
+        VerjongingConclusie.ongeldig => l10n.verjConclOngeldig,
+      };
+  final redenen = [
+    ?beveiliging,
+    if (r.okSpanningsval == false) l10n.verjSpanningTeHoog,
+  ];
+  return redenen.isEmpty ? null : redenen.join('; ');
+}
+
+/// Toelichting op de herkomst van L1 = AB.
+String l1BronTekst(L1Bron b, AppLocalizations l10n) => switch (b) {
+      L1Bron.kabelberekening => l10n.verjL1Kabel,
+      L1Bron.afwijkendeS1P1 => l10n.verjL1Afwijkend,
+      L1Bron.toetsUit => l10n.verjL1ToetsUit,
+    };
+
+String berekeningRapportTekst(Invoer inv, Resultaten r, AppLocalizations l10n,
+    {VerjongingInvoer? verjonging, int kolom1 = rapportKolom1}) {
   final buf = StringBuffer();
   final nu = DateTime.now();
   final datum =
@@ -35,7 +86,7 @@ String berekeningRapportTekst(Invoer inv, Resultaten r, AppLocalizations l10n) {
   void lijn([int n = 64]) => buf.writeln('─' * n);
   void titel(String t) { buf.writeln(); lijn(); buf.writeln(t); lijn(); }
   void rij(String label, String waarde) =>
-      buf.writeln('${label.padRight(26)}$waarde');
+      buf.writeln('${label.padRight(kolom1)}$waarde');
 
   buf.writeln(l10n.rapportTitel);
   buf.writeln(l10n.rapportNorm);
@@ -284,25 +335,25 @@ String berekeningRapportTekst(Invoer inv, Resultaten r, AppLocalizations l10n) {
       if (r.bundelZonGesplitst) {
         // 4 kolommen: centrum (geen zon) | bov.laag centrum ☀ | bov.laag hoek ☀ | lag.lagen hoek
         String k(String s) => s.padLeft(13);
-        buf.writeln('${''.padRight(26)}${k("Cent.bundel")}${k("Bov.laag ctr")}${k("Bov.laag hoek")}${k("Lag.lag.hoek")}');
-        buf.writeln('${''.padRight(26)}${k("(geen zon)")}${k("(volle zon)")}${k("(volle zon)")}${k("(geen zon)")}');
+        buf.writeln('${''.padRight(kolom1)}${k("Cent.bundel")}${k("Bov.laag ctr")}${k("Bov.laag hoek")}${k("Lag.lag.hoek")}');
+        buf.writeln('${''.padRight(kolom1)}${k("(geen zon)")}${k("(volle zon)")}${k("(volle zon)")}${k("(geen zon)")}');
         buf.writeln('─' * 64);
-        buf.writeln('${"f_bundel".padRight(26)}${k(r.fBundel.toStringAsFixed(3))}${k(r.fBundelBovensteC!.toStringAsFixed(3))}${k(r.fBundelRand.toStringAsFixed(3))}${k(r.fBundelRand.toStringAsFixed(3))}');
-        buf.writeln('${"I_z (A)".padRight(26)}${k(r.iz.toStringAsFixed(1))}${k(r.izBovensteC!.toStringAsFixed(1))}${k(r.izRand.toStringAsFixed(1))}${k(r.izLagereHoek!.toStringAsFixed(1))}');
-        buf.writeln('${"Marge (%)".padRight(26)}${k("${r.margeStroomPct >= 0 ? "+" : ""}${r.margeStroomPct.toStringAsFixed(1)} %")}${k("${r.margeBovensteC! >= 0 ? "+" : ""}${r.margeBovensteC!.toStringAsFixed(1)} %")}${k("${r.margeStroomPctRand >= 0 ? "+" : ""}${r.margeStroomPctRand.toStringAsFixed(1)} %")}${k("${r.margeLagereHoek! >= 0 ? "+" : ""}${r.margeLagereHoek!.toStringAsFixed(1)} %")}');
-        buf.writeln('${"T geleider (°C)".padRight(26)}${k(r.geleiderTempCWarm.toStringAsFixed(1))}${k(r.geleiderTempBovensteC!.toStringAsFixed(1))}${k(r.geleiderTempCKoud.toStringAsFixed(1))}${k(r.geleiderTempLagereHoek!.toStringAsFixed(1))}');
+        buf.writeln('${"f_bundel".padRight(kolom1)}${k(r.fBundel.toStringAsFixed(3))}${k(r.fBundelBovensteC!.toStringAsFixed(3))}${k(r.fBundelRand.toStringAsFixed(3))}${k(r.fBundelRand.toStringAsFixed(3))}');
+        buf.writeln('${"I_z (A)".padRight(kolom1)}${k(r.iz.toStringAsFixed(1))}${k(r.izBovensteC!.toStringAsFixed(1))}${k(r.izRand.toStringAsFixed(1))}${k(r.izLagereHoek!.toStringAsFixed(1))}');
+        buf.writeln('${"Marge (%)".padRight(kolom1)}${k("${r.margeStroomPct >= 0 ? "+" : ""}${r.margeStroomPct.toStringAsFixed(1)} %")}${k("${r.margeBovensteC! >= 0 ? "+" : ""}${r.margeBovensteC!.toStringAsFixed(1)} %")}${k("${r.margeStroomPctRand >= 0 ? "+" : ""}${r.margeStroomPctRand.toStringAsFixed(1)} %")}${k("${r.margeLagereHoek! >= 0 ? "+" : ""}${r.margeLagereHoek!.toStringAsFixed(1)} %")}');
+        buf.writeln('${"T geleider (°C)".padRight(kolom1)}${k(r.geleiderTempCWarm.toStringAsFixed(1))}${k(r.geleiderTempBovensteC!.toStringAsFixed(1))}${k(r.geleiderTempCKoud.toStringAsFixed(1))}${k(r.geleiderTempLagereHoek!.toStringAsFixed(1))}');
         buf.writeln();
         buf.writeln('Zon uitsluitend op bovenste laag; lagere lagen afgeschermd.');
         buf.writeln('fV_top = fV(2): bovenste laag heeft alleen laag direct eronder als thermische buur.');
       } else {
         // 2 kolommen: centrum | hoek
         String k(String s) => s.padLeft(16);
-        buf.writeln('${"".padRight(26)}${k("Centrum")}${k("Hoek")}');
+        buf.writeln('${"".padRight(kolom1)}${k("Centrum")}${k("Hoek")}');
         buf.writeln('─' * 64);
-        buf.writeln('${"f_bundel".padRight(26)}${k(r.fBundel.toStringAsFixed(3))}${k(r.fBundelRand.toStringAsFixed(3))}');
-        buf.writeln('${"I_z (A)".padRight(26)}${k(r.iz.toStringAsFixed(1))}${k(r.izRand.toStringAsFixed(1))}');
-        buf.writeln('${"Marge (%)".padRight(26)}${k("${r.margeStroomPct >= 0 ? "+" : ""}${r.margeStroomPct.toStringAsFixed(1)} %")}${k("${r.margeStroomPctRand >= 0 ? "+" : ""}${r.margeStroomPctRand.toStringAsFixed(1)} %")}');
-        buf.writeln('${"T geleider (°C)".padRight(26)}${k(r.geleiderTempCWarm.toStringAsFixed(1))}${k(r.geleiderTempCKoud.toStringAsFixed(1))}');
+        buf.writeln('${"f_bundel".padRight(kolom1)}${k(r.fBundel.toStringAsFixed(3))}${k(r.fBundelRand.toStringAsFixed(3))}');
+        buf.writeln('${"I_z (A)".padRight(kolom1)}${k(r.iz.toStringAsFixed(1))}${k(r.izRand.toStringAsFixed(1))}');
+        buf.writeln('${"Marge (%)".padRight(kolom1)}${k("${r.margeStroomPct >= 0 ? "+" : ""}${r.margeStroomPct.toStringAsFixed(1)} %")}${k("${r.margeStroomPctRand >= 0 ? "+" : ""}${r.margeStroomPctRand.toStringAsFixed(1)} %")}');
+        buf.writeln('${"T geleider (°C)".padRight(kolom1)}${k(r.geleiderTempCWarm.toStringAsFixed(1))}${k(r.geleiderTempCKoud.toStringAsFixed(1))}');
       }
     }
 
@@ -397,9 +448,31 @@ String berekeningRapportTekst(Invoer inv, Resultaten r, AppLocalizations l10n) {
     }
   }
 
+  // Een meegenomen verjonging telt mee in het eindoordeel.
+  VerjongingConclusie? conclusie;
+  var spanningOk = true;
+  String? verjongingAfkeur;
+  if (verjonging != null) {
+    final v = verjonging.metBasis(inv);
+    buf.write(verjongingRapportTekst(v, l10n, kolom1: kolom1));
+    final rv = Verjonging.bereken(v);
+    conclusie = rv.conclusie;
+    spanningOk = rv.okSpanningsval != false;
+    verjongingAfkeur = verjongingAfkeurTekst(rv, l10n);
+  }
+
   buf.writeln();
   buf.writeln('=' * 64);
-  buf.writeln(r.voldoet ? l10n.rapportEindVoldoet : l10n.rapportEindGefaald);
+  buf.writeln(r.voldoet && verjongingAfkeur == null
+      ? l10n.rapportEindVoldoet
+      : r.voldoet && spanningOk && conclusie == VerjongingConclusie.nietVolledigGetoetst
+          ? l10n.rapportEindOnvolledig
+          : r.voldoet && spanningOk && conclusie == VerjongingConclusie.afwijkingDrieMeter
+              ? l10n.rapportEindAfwijking
+              : l10n.rapportEindGefaald);
+  if (verjongingAfkeur != null) {
+    buf.writeln('${l10n.verjEindLabel}: $verjongingAfkeur');
+  }
   buf.writeln('=' * 64);
   if (r.fouten.isNotEmpty) {
     buf.writeln('\n${l10n.rapportFouten}');
@@ -417,7 +490,8 @@ String berekeningRapportTekst(Invoer inv, Resultaten r, AppLocalizations l10n) {
 
 /// Genereert een tekstrapport voor het volledige kabelnet [boom].
 /// Leidingen worden in diepte-eerst volgorde weergegeven (bron → aftakkingen).
-String boomRapportTekst(KabelBoom boom, AppLocalizations l10n) {
+String boomRapportTekst(KabelBoom boom, AppLocalizations l10n,
+    {int kolom1 = rapportKolom1}) {
   final buf = StringBuffer();
   final nu = DateTime.now();
   final datum =
@@ -426,7 +500,7 @@ String boomRapportTekst(KabelBoom boom, AppLocalizations l10n) {
 
   void lijn([int n = 64]) => buf.writeln('─' * n);
   void rij(String label, String waarde, {int indent = 2}) =>
-      buf.writeln('${' ' * indent}${label.padRight(26 - indent)}$waarde');
+      buf.writeln('${' ' * indent}${label.padRight(kolom1 - indent)}$waarde');
 
   // ── Koptekst ──────────────────────────────────────────────────────────────
   buf.writeln(l10n.boomRapportTitel);
@@ -565,8 +639,9 @@ String boomRapportTekst(KabelBoom boom, AppLocalizations l10n) {
   lijn(64);
 
   // Kolomkoppen
+  final naamBreedte = kolom1 + 4;
   buf.writeln(
-    '${'Leiding'.padRight(30)}'
+    '${'Leiding'.padRight(naamBreedte)}'
     '${'Seg.ΔU'.padLeft(8)}'
     '${'Seg.%'.padLeft(7)}'
     '${'Cum.ΔU'.padLeft(9)}'
@@ -593,11 +668,13 @@ String boomRapportTekst(KabelBoom boom, AppLocalizations l10n) {
 
     final prefix = '  ' * depth;
     final naam = '$prefix${node.naam}';
-    final naamKolom = naam.length > 30 ? '${naam.substring(0, 28)}..' : naam;
+    final naamKolom = naam.length > naamBreedte
+        ? '${naam.substring(0, naamBreedte - 2)}..'
+        : naam;
 
     if (r == null) {
       buf.writeln(
-        '${naamKolom.padRight(30)}'
+        '${naamKolom.padRight(naamBreedte)}'
         '${'—'.padLeft(8)}'
         '${'—'.padLeft(7)}'
         '${'—'.padLeft(9)}'
@@ -611,7 +688,7 @@ String boomRapportTekst(KabelBoom boom, AppLocalizations l10n) {
               ? '[!] Let op'
               : 'OK';
       buf.writeln(
-        '${naamKolom.padRight(30)}'
+        '${naamKolom.padRight(naamBreedte)}'
         '${'${r.deltaUV.toStringAsFixed(1)} V'.padLeft(8)}'
         '${'${r.deltaUPct.toStringAsFixed(2)}%'.padLeft(7)}'
         '${'${nodeCumV.toStringAsFixed(1)} V'.padLeft(9)}'
@@ -660,5 +737,223 @@ String boomRapportTekst(KabelBoom boom, AppLocalizations l10n) {
   buf.writeln();
   buf.writeln('=' * 64);
   buf.writeln('\n${l10n.rapportFooter}');
+  return buf.toString();
+}
+
+/// Rapportsectie voor de verjongingstoets (NEN 1010 433.1 / bijlage 43.B,
+/// 434.2.2 / bijlage 43.D). Begint met een sectiekop zodat PDF en Excel
+/// de opmaak herkennen. Labels ≤ 25 tekens i.v.m. de Excel-kolomsplitsing.
+String verjongingRapportTekst(VerjongingInvoer v, AppLocalizations l10n,
+    {int kolom1 = rapportKolom1}) {
+  final buf = StringBuffer();
+  final nl = l10n.isNL;
+  String t(String a, String b) => nl ? a : b;
+  void lijn() => buf.writeln('─' * 64);
+  void rij(String label, String waarde) =>
+      buf.writeln('${label.padRight(kolom1)}$waarde');
+  void kop(String k) { buf.writeln(); buf.writeln(k); }
+  String mm2(double s) =>
+      s == s.roundToDouble() ? s.toStringAsFixed(0) : s.toString();
+  String status(bool ok) => ok ? l10n.rapportVoldoet : l10n.rapportFaalt;
+  void alinea(String tekst) {
+    var regel = StringBuffer();
+    for (final woord in tekst.split(' ')) {
+      if (regel.isNotEmpty && regel.length + woord.length + 1 > 64) {
+        buf.writeln(regel.toString());
+        regel = StringBuffer();
+      }
+      if (regel.isNotEmpty) regel.write(' ');
+      regel.write(woord);
+    }
+    if (regel.isNotEmpty) buf.writeln(regel.toString());
+  }
+
+  final r = Verjonging.bereken(v);
+
+  buf.writeln();
+  lijn();
+  buf.writeln(l10n.rapportVerjonging);
+  lijn();
+
+  // Invoer
+  rij(t('Beveiliging P1', 'Protective device P1'), v.beveiligingType.label);
+  rij(t('Toegekende stroom In', 'Rated current In'),
+      '${v.inA.toStringAsFixed(0)} A');
+  rij(t('Hoofdleiding S1', 'Main circuit S1'),
+      '${mm2(v.doorsnedeHoofdmm2)} mm²  (AO = ${v.lengteHoofdM.toStringAsFixed(1)} m)');
+  rij(l10n.lblVerjN1, '${r.nParallel1}');
+  rij(t('Verjongd deel S2', 'Reduced section S2'),
+      '${mm2(v.doorsnedeVerjongdmm2)} mm²  (L = ${v.lengteVerjongdM.toStringAsFixed(1)} m)');
+  rij(l10n.lblVerjN2, '${v.nParallel2}');
+  rij(t('Leggingswijze S2', 'Installation S2'),
+      (v.leggingVerjongd ?? v.basis.legging).label);
+  rij(t('Ontwerpstroom IB', 'Design current IB'),
+      '${v.ibA.toStringAsFixed(1)} A');
+
+  if (r.conclusie == VerjongingConclusie.ongeldig) {
+    buf.writeln();
+    for (final f in r.fouten) { buf.writeln('  - $f'); }
+    return buf.toString();
+  }
+
+  // Overbelasting
+  kop(t('Overbelasting (433.1 / bijlage 43.B)', 'Overload (433.1 / Annex 43.B)'));
+  rij(t('IZ S2 (gecorrigeerd)', 'IZ S2 (corrected)'),
+      '${r.iz2A.toStringAsFixed(1)} A  = '
+      '${r.nParallel2 > 1 ? '${r.nParallel2} × ' : ''}${r.iz2RefA.toStringAsFixed(1)} A × '
+      '${r.fTotaal2.toStringAsFixed(3)}');
+  if (r.nParallel2 > 1) alinea(l10n.verjN2Uitleg);
+  rij(t('I2 van P1', 'I2 of P1'), '${r.i2A.toStringAsFixed(1)} A');
+  rij('IB ≤ In ≤ IZ (43.B.1)',
+      '${r.ibA.toStringAsFixed(1)} ≤ ${r.inA.toStringAsFixed(0)} ≤ '
+      '${r.iz2A.toStringAsFixed(1)}   ${status(r.okIbIn && r.okInIz)}');
+  rij('I2 ≤ 1,45×IZ (43.B.2)',
+      '${r.i2A.toStringAsFixed(1)} ≤ ${r.grens145A.toStringAsFixed(1)}   '
+      '${status(r.okI2)}');
+  rij(t('Max. In eigen P2', 'Max. In own P2'),
+      r.maxInP2A != null ? '${r.maxInP2A!.toStringAsFixed(0)} A' : l10n.verjGeen);
+  rij(t('Min. S2 zonder P2', 'Min. S2 without P2'),
+      r.minDoorsnedeZonderP2mm2 != null
+          ? '${mm2(r.minDoorsnedeZonderP2mm2!)} mm²'
+          : l10n.verjGeen);
+
+  // Kortsluiting
+  kop(t('Kortsluiting (434.2.2 / bijlage 43.D)', 'Short circuit (434.2.2 / Annex 43.D)'));
+  if (r.iaA == null) {
+    alinea(l10n.verjGeenIa);
+  } else {
+    rij(t('Aanspreekstroom Ia', 'Operating current Ia'),
+        '${r.iaA!.toStringAsFixed(0)} A');
+    rij(t('Lusimpedantie bron Zs', 'Source loop imp. Zs'),
+        (r.zsLusOhm ?? 0) > 0
+            ? '${(r.zsLusOhm! * 1000).toStringAsFixed(1)} mΩ'
+            : l10n.verjZsOnbekend);
+    rij(t('L1 max. lengte S1 (AB)', 'L1 max. length S1 (AB)'),
+        '${r.l1MaxM!.toStringAsFixed(1)} m');
+    alinea(l1BronTekst(r.l1Bron!, l10n));
+    rij(t('L2 max. lengte S2 (AM)', 'L2 max. length S2 (AM)'),
+        '${r.l2MaxM!.toStringAsFixed(1)} m');
+    rij(t('AO (lengte S1)', 'AO (length S1)'),
+        '${v.lengteHoofdM.toStringAsFixed(1)} m');
+    rij('ON = (L1–AO)×(L2/L1)', '${r.onMaxM!.toStringAsFixed(1)} m');
+    buf.writeln(l10n.verjOnIngevuld(r.l1MaxM!.toStringAsFixed(1),
+        v.lengteHoofdM.toStringAsFixed(1), r.l2MaxM!.toStringAsFixed(1),
+        r.onMaxM!.toStringAsFixed(1)));
+    rij(t('Ik,min einde S2', 'Ik,min end of S2'),
+        '${r.ikEindA!.toStringAsFixed(0)} A');
+    rij(t('Lengte S2 ≤ ON', 'Length S2 ≤ ON'),
+        '${v.lengteVerjongdM.toStringAsFixed(1)} m   '
+        '${status(r.okKortsluitLengte == true)}');
+  }
+  if (r.iaA != null) {
+    buf.writeln();
+    alinea(l10n.verjOnToelichting);
+  }
+  if (r.sMinThermischmm2 != null) {
+    rij('S_min = Ik·√t / k',
+        '${r.sMinThermischmm2!.toStringAsFixed(2)} mm²   '
+        '${status(r.okThermisch == true)}');
+  }
+
+  // Totale spanningsval
+  kop(l10n.sectVerjSpanning);
+  if (r.deltaUTotaalPct == null) {
+    alinea(l10n.verjSpanningOnbekend);
+  } else {
+    rij(l10n.lblVerjDU1,
+        '${r.deltaUS1V!.toStringAsFixed(2)} V  = ${r.iS1A!.toStringAsFixed(1)} A, '
+        '${v.lengteHoofdM.toStringAsFixed(1)} m');
+    rij(l10n.lblVerjDU2,
+        '${r.deltaUS2V!.toStringAsFixed(2)} V  = ${r.ibA.toStringAsFixed(1)} A, '
+        '${v.lengteVerjongdM.toStringAsFixed(1)} m');
+    rij(l10n.lblVerjDUTotaal,
+        '${r.deltaUTotaalV!.toStringAsFixed(2)} V  = '
+        '${r.deltaUTotaalPct!.toStringAsFixed(2)} % ≤ '
+        '${v.basis.maxSpanningsvalPct.toStringAsFixed(1)} %   '
+        '${status(r.okSpanningsval!)}');
+  }
+
+  // Eigen beveiliging P2
+  if (v.p2.toegepast) {
+    final p2 = v.p2;
+    final p = r.p2;
+    kop(l10n.sectVerjP2);
+    if (p == null) {
+      rij('P2', l10n.verjP2NietNodig);
+    } else {
+      rij('P2', '${p2.type.label}  In = ${mm2(p2.inA)} A');
+      rij(l10n.lblVerjP2Belasting,
+          r.okOverbelasting
+              ? '${r.ibA.toStringAsFixed(1)} ≤ ${mm2(p2.inA)}   ${status(p.okBelasting)}'
+              : '${r.ibA.toStringAsFixed(1)} ≤ ${mm2(p2.inA)} ≤ '
+                  '${r.iz2A.toStringAsFixed(1)}, I2 = ${p.i2A.toStringAsFixed(1)} ≤ '
+                  '${r.grens145A.toStringAsFixed(1)}   ${status(p.okBelasting)}');
+      rij('Ik,min ≥ Ia (P2)',
+          '${p.ikEindA.toStringAsFixed(0)} ≥ ${p.iaA.toStringAsFixed(0)} A   '
+          '${status(p.okKortsluit)}');
+      if (!p.okPositie) {
+        rij(l10n.lblVerjP2Afstand,
+            '${p2.afstandM.toStringAsFixed(2)} m   ${status(false)}');
+        buf.writeln(l10n.verjP2BuitenS2);
+      } else if (p.grensGeldt) {
+        rij(l10n.lblVerjP2Afstand,
+            '${p2.afstandM.toStringAsFixed(2)} m  (max. 3 m)   ${status(p.okAfstand)}');
+      } else {
+        rij(l10n.lblVerjP2Afstand,
+            '${p2.afstandM.toStringAsFixed(2)} m   ${status(true)}');
+        if (p2.afstandM > 0) buf.writeln(l10n.verjP2GrensNvt);
+      }
+      rij(l10n.lblVerjP2Voorwaarden,
+          p.okVoorwaarden ? l10n.verjP2Bevestigd : l10n.verjP2NietBevestigd);
+      if (p.okVoorwaarden) {
+        alinea(l10n.verjP2VoorwaardenVrij);
+        if (p.grensGeldt) alinea(l10n.verjP2Kortsluitvast);
+      }
+      if (p.okI2t != null) {
+        rij('I²t P2 ≤ k²S²',
+            p.okI2t! ? l10n.verjP2Bevestigd : l10n.verjP2NietBevestigd);
+      }
+      if (p.afwijkingGeldig) {
+        buf.writeln('${l10n.lblVerjP2Afwijking}:');
+        alinea(p2.motivering.trim().replaceAll(RegExp(r'\s+'), ' '));
+      }
+    }
+  }
+
+  // Conclusie
+  kop(l10n.sectVerjConclusie);
+  switch (r.conclusie) {
+    case VerjongingConclusie.toegestaanZonderBeveiliging:
+      buf.writeln(l10n.verjConclToegestaan);
+      alinea(l10n.verjConclToegestaanTekst);
+    case VerjongingConclusie.kortsluitbeveiligingNodig:
+      buf.writeln(l10n.verjConclKortsluit);
+      alinea(l10n.verjConclKortsluitTekst(r.onMaxM?.toStringAsFixed(1) ?? '—'));
+    case VerjongingConclusie.toegestaanMetP2:
+      buf.writeln(l10n.verjConclMetP2);
+      alinea(l10n.verjConclMetP2Tekst);
+    case VerjongingConclusie.afwijkingDrieMeter:
+      buf.writeln(l10n.verjConclAfwijking);
+      alinea(l10n.verjConclAfwijkingTekst);
+    case VerjongingConclusie.nietVolledigGetoetst:
+      buf.writeln(l10n.verjConclOnvolledig);
+      alinea(l10n.verjConclOnvolledigTekst);
+    default:
+      buf.writeln(l10n.verjConclOverbelasting);
+      alinea(l10n.verjConclOverbelastingTekst(
+        r.maxInP2A != null ? r.maxInP2A!.toStringAsFixed(0) : '—',
+        r.minDoorsnedeZonderP2mm2 != null
+            ? mm2(r.minDoorsnedeZonderP2mm2!)
+            : '—',
+      ));
+  }
+  if (r.okSpanningsval == false) buf.writeln(l10n.verjSpanningTeHoog);
+  if (r.p2 != null &&
+      r.conclusie != VerjongingConclusie.toegestaanMetP2 &&
+      r.conclusie != VerjongingConclusie.afwijkingDrieMeter) {
+    alinea(l10n.verjP2Onvoldoende);
+  }
+  buf.writeln();
+  alinea(l10n.verjOpmerking);
   return buf.toString();
 }

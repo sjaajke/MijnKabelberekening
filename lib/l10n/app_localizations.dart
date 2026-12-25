@@ -198,6 +198,7 @@ class AppLocalizations {
 
   // ── EINDOORDEEL ──────────────────────────────────────────────────────────
   String get eindVoldoet => isNL ? 'VOLDOET AAN ALLE EISEN' : 'MEETS ALL REQUIREMENTS';
+  String get eindOnvolledig => isNL ? 'NIET VOLLEDIG GETOETST' : 'NOT FULLY ASSESSED';
   String get eindGefaald => isNL ? 'CONTROLES GEFAALD' : 'CHECKS FAILED';
   String iPerKabelLabel(String i) => isNL ? 'I per kabel: $i A' : 'I per cable: $i A';
 
@@ -682,6 +683,8 @@ class AppLocalizations {
   String get snackBoomRapportGekopieerd =>
       isNL ? 'Kabelnetrapport gekopieerd naar klembord' : 'Cable network report copied to clipboard';
   String get rapportEindGefaald => isNL ? 'EINDOORDEEL: CONTROLES GEFAALD' : 'FINAL ASSESSMENT: CHECKS FAILED';
+  String get rapportEindOnvolledig =>
+      isNL ? 'EINDOORDEEL: NIET VOLLEDIG GETOETST' : 'FINAL ASSESSMENT: NOT FULLY ASSESSED';
   String get rapportFooter => isNL
       ? 'Berekend met: Kabelberekening — IEC 60364-5-52 / IEC 60949 / NEN 1010'
       : 'Calculated with: Cable Calculation — IEC 60364-5-52 / IEC 60949 / NEN 1010';
@@ -910,4 +913,263 @@ class AppLocalizations {
   String pvLaagHint(String dtK) => isNL
       ? 'Zoninstralingstoeslag: +$dtK K op omgevingstemperatuur  (vervangt handmatige zonlicht-ΔT)'
       : 'Solar irradiance correction: +$dtK K above ambient  (replaces manual sunlight ΔT)';
+
+  // ── VERJONGEN (NEN 1010 433 / 434 / Bijlage 43.B, 43.C, 43.D) ────────────
+  String get navVerjonging =>
+      isNL ? 'Kabel verjongen (NEN 1010 bijl. 43.B)' : 'Reduce Cable Size (NEN 1010 Annex 43.B)';
+  String get verjongingTitel =>
+      isNL ? 'Kabel verjongen  —  NEN 1010 bijlage 43.B' : 'Cable Size Reduction  —  NEN 1010 Annex 43.B';
+  String get verjongingKnop =>
+      isNL ? 'Verjonging toetsen (bijlage 43.B)' : 'Check cable size reduction (Annex 43.B)';
+  String get verjongingUitleg => isNL
+      ? 'Toetst of een leiding na een verkleining van de kerndoorsnede (verjonging) nog door het '
+        'beveiligingstoestel P1 aan het begin van de hoofdleiding wordt beveiligd. '
+        'Overbelasting: IB ≤ In ≤ IZ en I2 ≤ 1,45 × IZ (433.1, bijlage 43.B). '
+        'Kortsluiting: driehoeksregel ON = (L1 – AO) × (L2/L1), waarin AO de lengte van de '
+        'stroomketen met kerndoorsnede S1 is (434.2.2, bijlage 43.D). '
+        'Materiaal, aders, omgeving en bronimpedantie worden overgenomen uit de huidige invoer.'
+      : 'Checks whether a circuit, after a reduction of the conductor cross-section, is still '
+        'protected by device P1 at the origin of the main circuit. '
+        'Overload: IB ≤ In ≤ IZ and I2 ≤ 1.45 × IZ (433.1, Annex 43.B). '
+        'Short circuit: triangle rule ON = (L1 – AO) × (L2/L1), where AO is the length of the '
+        'circuit with cross-section S1 (434.2.2, Annex 43.D). '
+        'Material, cores, environment and source impedance are taken from the current input.';
+  String verjongingBasisInfo(String kabel, String legging, String temp) => isNL
+      ? 'Overgenomen: $kabel  ·  legging $legging  ·  $temp °C'
+      : 'Taken over: $kabel  ·  installation $legging  ·  $temp °C';
+  String get sectVerjBeveiliging =>
+      isNL ? 'Beveiligingstoestel P1 (begin hoofdleiding)' : 'Protective Device P1 (origin of main circuit)';
+  String get lblVerjIn => isNL ? 'Toegekende stroom In' : 'Rated Current In';
+  String get lblVerjI2Handmatig =>
+      isNL ? 'Overeengekomen aanspreekstroom I2' : 'Conventional Operating Current I2';
+  String get lblVerjIaHandmatig =>
+      isNL ? 'Aanspreekstroom Ia (uitschakeltijd)' : 'Operating Current Ia (disconnection time)';
+  String get sectVerjHoofd => isNL ? 'Hoofdleiding S1 (A → O)' : 'Main Circuit S1 (A → O)';
+  String get lblVerjS1 => isNL ? 'Doorsnede S1' : 'Cross-section S1';
+  String get lblVerjAO => isNL
+      ? 'AO = lengte stroomketen met kerndoorsnede S1'
+      : 'AO = length of circuit with cross-section S1';
+  String get sectVerjDeel => isNL ? 'Verjongd deel S2 (O → N)' : 'Reduced Section S2 (O → N)';
+  String get lblVerjS2 => isNL ? 'Doorsnede S2' : 'Cross-section S2';
+  String get lblVerjL2 => isNL ? 'Lengte verjongd deel' : 'Length of reduced section';
+  String get lblVerjIb => isNL ? 'Ontwerpstroom IB' : 'Design Current IB';
+  String get lblVerjLegging =>
+      isNL ? 'Leggingswijze verjongd deel' : 'Installation method reduced section';
+  String get verjGeenS2 => isNL
+      ? 'Geen kleinere doorsnede beschikbaar dan S1.'
+      : 'No cross-section smaller than S1 available.';
+
+  String get sectVerjOverbelasting =>
+      isNL ? 'Overbelasting  —  433.1 / bijlage 43.B' : 'Overload  —  433.1 / Annex 43.B';
+  String get lblVerjIz2 => isNL ? 'IZ van S2 (gecorrigeerd)' : 'IZ of S2 (corrected)';
+  String get lblVerjIz0 => isNL ? 'IZ0 tabel × f_totaal' : 'IZ0 table × f_total';
+  String get lblVerjI2 => isNL ? 'I2 van P1' : 'I2 of P1';
+  String get lblVerjVw1 => 'IB ≤ In ≤ IZ   (43.B.1)';
+  String get lblVerjVw2 => 'I2 ≤ 1,45 × IZ   (43.B.2)';
+  String get lblVerjMaxInP2 =>
+      isNL ? 'Max. In voor eigen beveiliging P2' : 'Max. In for own device P2';
+  String get lblVerjMinS =>
+      isNL ? 'Min. S2 zonder extra beveiliging' : 'Min. S2 without extra device';
+  String get verjGeen => isNL ? 'geen' : 'none';
+
+  String get sectVerjKortsluit =>
+      isNL ? 'Kortsluiting  —  434.2.2 / bijlage 43.D' : 'Short Circuit  —  434.2.2 / Annex 43.D';
+  String get lblVerjIa => isNL ? 'Aanspreekstroom Ia van P1' : 'Operating current Ia of P1';
+  String get lblVerjZs => isNL ? 'Lusimpedantie bron Zs' : 'Source loop impedance Zs';
+  String get lblVerjN1 => isNL ? 'Aantal parallel S1' : 'Parallel cables S1';
+  String get lblVerjN2 => isNL ? 'Aantal parallel S2' : 'Parallel cables S2';
+  String get verjN2Uitleg => isNL
+      ? 'IZ en L2 gelden voor de parallelle kabels samen, uitgaande van gelijke stroomverdeling '
+        '(zelfde doorsnede, lengte en aanleg). De kortsluitvastheid is per kabel getoetst. '
+        'De reductie voor kabels naast elkaar volgt alleen uit de bundeling in de kabelberekening.'
+      : 'IZ and L2 apply to the parallel cables together, assuming equal current sharing '
+        '(same cross-section, length and installation). Short-circuit withstand is checked per cable. '
+        'The reduction for adjacent cables only follows from the bundling in the cable calculation.';
+  String get verjL1Kabel => isNL
+      ? 'L1 = maximale leidinglengte uit de kabelberekening.'
+      : 'L1 = maximum cable length from the cable calculation.';
+  String get verjL1Afwijkend => isNL
+      ? 'S1 of P1 wijkt af van de kabelberekening: L1 is berekend voor de hier gekozen S1 en P1.'
+      : 'S1 or P1 differs from the cable calculation: L1 is calculated for the S1 and P1 selected here.';
+  String get verjL1ToetsUit => isNL
+      ? 'De maximale-lengtetoets staat uit in de kabelberekening: L1 is hier berekend.'
+      : 'The maximum length check is off in the cable calculation: L1 is calculated here.';
+  String get lblVerjL1 => isNL ? 'L1 = max. lengte S1 (AB)' : 'L1 = max. length S1 (AB)';
+  String get sectVerjSpanning => isNL
+      ? 'Totale spanningsval (S1 over AO + S2)'
+      : 'Total voltage drop (S1 over AO + S2)';
+  String get lblVerjDU1 => 'ΔU S1 (AO)';
+  String get lblVerjDU2 => 'ΔU S2';
+  String get lblVerjDUTotaal => isNL ? 'ΔU totaal' : 'ΔU total';
+  String get verjSpanningOnbekend => isNL
+      ? 'De totale spanningsval kan voor deze S1 niet worden berekend.'
+      : 'The total voltage drop cannot be calculated for this S1.';
+  String get verjSpanningTeHoog => isNL
+      ? 'TOTALE SPANNINGSVAL S1 + S2 TE HOOG'
+      : 'TOTAL VOLTAGE DROP S1 + S2 TOO HIGH';
+  String get verjL2Uitleg => isNL
+      ? 'AM is de maximale lengte L2 van de geleider met doorsnede S2, beveiligd tegen kortsluiting '
+        'door beveiligingstoestel P1 geplaatst op positie A. Vanaf O geldt de kortere lengte ON.'
+      : 'AM is the maximum length L2 of the conductor with cross-section S2, protected against short '
+        'circuit by protective device P1 located at position A. From O the shorter length ON applies.';
+  String get lblVerjL2max => isNL ? 'L2 = max. lengte S2 (AM)' : 'L2 = max. length S2 (AM)';
+  String get lblVerjON =>
+      'ON = (L1 – AO) × (L2/L1)';
+  String verjOnIngevuld(String l1, String ao, String l2, String on) =>
+      'ON = ($l1 – $ao) × ($l2/$l1) = $on m';
+  String get verjOnToelichting => isNL
+      ? 'De maximale lengte ON kan ook worden berekend volgens ON = (L1 – AO) × (L2/L1), '
+        'waarin AO is de lengte van de stroomketen met kerndoorsnede S1 (bijlage 43.D, figuur 43.D.2). '
+        'L1 = AB is de maximale lengte van S1 en L2 = AM de maximale lengte van S2 die door P1 '
+        'tegen kortsluiting wordt beveiligd.'
+      : 'The maximum length ON can also be calculated as ON = (L1 – AO) × (L2/L1), '
+        'where AO is the length of the circuit with cross-section S1 (Annex 43.D, figure 43.D.2). '
+        'L1 = AB is the maximum length of S1 and L2 = AM the maximum length of S2 protected '
+        'by P1 against short circuit.';
+  String get lblVerjIkEind => isNL ? 'Ik,min einde S2' : 'Ik,min at end of S2';
+  String get lblVerjThermisch =>
+      isNL ? 'S_min = Ik·√t / k  (434.5.2)' : 'S_min = Ik·√t / k  (434.5.2)';
+  String get verjGeenIa => isNL
+      ? 'Ia onbekend: vul bij handmatig de aanspreekstroom Ia in.'
+      : 'Ia unknown: enter operating current Ia for manual type.';
+  String get verjZsOnbekend =>
+      isNL ? '0 (onbekend, bronimpedantie uit)' : '0 (unknown, source impedance off)';
+
+  String get sectVerjConclusie => isNL ? 'Conclusie' : 'Conclusion';
+  String get verjEindLabel => isNL ? 'Verjonging' : 'Reduction';
+  String get verjConclOngeldig =>
+      isNL ? 'INVOER ONGELDIG, niet getoetst' : 'INVALID INPUT, not assessed';
+  String get eindAfwijking => isNL
+      ? 'AFWIJKING VAN NEN 1010, BEOORDELING NODIG'
+      : 'DEVIATION FROM NEN 1010, REVIEW REQUIRED';
+  String get rapportEindAfwijking => isNL
+      ? 'EINDOORDEEL: AFWIJKING VAN NEN 1010, BEOORDELING NODIG'
+      : 'FINAL ASSESSMENT: DEVIATION FROM NEN 1010, REVIEW REQUIRED';
+  String get sectVerjP2 => isNL
+      ? 'Beveiligingstoestel P2 (op S2)'
+      : 'Protective Device P2 (on S2)';
+  String get lblVerjP2Toepassen => isNL
+      ? 'P2 toepassen'
+      : 'Apply P2';
+  String get lblVerjP2Afstand => isNL
+      ? 'Afstand O–P2'
+      : 'Distance O–P2';
+  String get lblVerjP2Belasting => isNL
+      ? 'Belasting P2'
+      : 'Load P2';
+  String get lblVerjP2Voorwaarden => isNL
+      ? 'Voorwaarden O–P2'
+      : 'Conditions O–P2';
+  String get verjP2Bevestigd => isNL
+      ? 'bevestigd door gebruiker'
+      : 'confirmed by user';
+  String get verjP2NietBevestigd => isNL
+      ? 'niet bevestigd'
+      : 'not confirmed';
+  String get verjP2Kortsluitvast => isNL
+      ? 'Bevestigd: O–P2 kortsluitvast aangelegd en niet nabij brandbaar materiaal'
+      : 'Confirmed: O–P2 installed to minimise short-circuit risk and away from combustible material';
+  String get verjP2VoorwaardenVrij => isNL
+      ? 'Bevestigd: tussen O en P2 geen aftakkingen of contactdozen'
+      : 'Confirmed: no branches or socket-outlets between O and P2';
+  String get lblVerjP2I2t => isNL
+      ? 'Bevestigd: I²t van P2 ≤ k²S² van S2 (fabrikantgegevens)'
+      : 'Confirmed: I²t of P2 ≤ k²S² of S2 (manufacturer data)';
+  String get lblVerjP2Afwijking => isNL
+      ? 'Afwijken van de 3 m-grens'
+      : 'Deviate from the 3 m limit';
+  String get lblVerjP2Motivering => isNL
+      ? 'Motivering afwijking (verplicht)'
+      : 'Reason for deviation (required)';
+  String get verjP2MotiveringLeeg => isNL
+      ? 'Vul een motivering in; zonder motivering telt de afwijking niet mee.'
+      : 'Enter a reason; without it the deviation is not taken into account.';
+  String get verjP2GrensNvt => isNL
+      ? '3 m-grens n.v.t.: O–P2 door P1 tegen kortsluiting beveiligd'
+      : '3 m limit n/a: O–P2 protected against short circuit by P1';
+  String get verjP2BuitenS2 => isNL
+      ? 'P2 ligt voorbij het einde van S2'
+      : 'P2 is beyond the end of S2';
+  String get verjP2NietNodig => isNL
+      ? 'niet nodig, P1 volstaat'
+      : 'not required, P1 is sufficient';
+  String get verjP2Onvoldoende => isNL
+      ? 'Het ingevoerde toestel P2 voldoet nog niet aan alle eisen; zie de toetsing van P2.'
+      : 'The entered device P2 does not yet meet all requirements; see the assessment of P2.';
+  String get verjConclMetP2 => isNL
+      ? 'VERJONGING TOEGESTAAN MET BEVEILIGING P2'
+      : 'REDUCTION PERMITTED WITH PROTECTION P2';
+  String get verjConclMetP2Tekst => isNL
+      ? 'P2 beveiligt het verjongde deel en de plaats van P2 voldoet aan 433.2 en 434.2. De voorwaarden voor het deel O–P2 zijn door de gebruiker bevestigd, niet berekend.'
+      : 'P2 protects the reduced section and its location complies with 433.2 and 434.2. The conditions for the part O–P2 were confirmed by the user, not calculated.';
+  String get verjConclAfwijking => isNL
+      ? 'AFWIJKING: P2 VERDER DAN 3 m VAN HET VERJONGINGSPUNT'
+      : 'DEVIATION: P2 MORE THAN 3 m FROM THE REDUCTION POINT';
+  String get verjConclAfwijkingTekst => isNL
+      ? 'Voldoet niet aan de 3 m-grens van 433.2.2 b / 434.2.1. De gebruiker wijkt hier gemotiveerd van af; een deskundige moet dit beoordelen. P2 voldoet verder aan de getoetste eisen.'
+      : 'Does not comply with the 3 m limit of 433.2.2 b / 434.2.1. The user deviates from it with a stated reason; an expert must review this. P2 otherwise meets the assessed requirements.';
+  String get verjConclOnvolledig => isNL
+      ? 'NIET VOLLEDIG GETOETST — aanspreekstroom Ia onbekend'
+      : 'NOT FULLY ASSESSED — operating current Ia unknown';
+  String get verjConclOnvolledigTekst => isNL
+      ? 'P1 beveiligt het verjongde deel tegen overbelasting (433.3.1 a, figuur 43.C.3). '
+        'Of P1 ook tegen kortsluiting over de volle lengte beveiligt (434.2.2), is niet getoetst.'
+      : 'P1 protects the reduced section against overload (433.3.1 a, figure 43.C.3). '
+        'Whether P1 also protects against short circuit over its full length (434.2.2) has not been assessed.';
+  String get verjConclToegestaan => isNL
+      ? 'VERJONGING TOEGESTAAN — geen extra beveiligingstoestel nodig'
+      : 'REDUCTION PERMITTED — no additional protective device required';
+  String get verjConclToegestaanTekst => isNL
+      ? 'P1 beveiligt het verjongde deel tegen overbelasting (433.3.1 a, figuur 43.C.3) '
+        'en tegen kortsluiting over de volle lengte (434.2.2, figuur 43.D.2).'
+      : 'P1 protects the reduced section against overload (433.3.1 a, figure 43.C.3) '
+        'and against short circuit over its full length (434.2.2, figure 43.D.2).';
+  String get verjConclKortsluit => isNL
+      ? 'KORTSLUITBEVEILIGING P2 NODIG'
+      : 'SHORT-CIRCUIT PROTECTION P2 REQUIRED';
+  String verjConclKortsluitTekst(String on) => isNL
+      ? 'P1 beveiligt S2 wel tegen overbelasting, maar niet tegen kortsluiting over de volle lengte. '
+        'Breng een kortsluitbeveiliging P2 aan op het verjongingspunt (434.2), of binnen 3 m daarvan '
+        'zonder aftakkingen/contactdozen, kortsluitvast aangelegd en niet nabij brandbaar materiaal '
+        '(434.2.1, figuur 43.D.1). Alternatief: lengte S2 beperken tot ≤ $on m of S2 vergroten.'
+      : 'P1 protects S2 against overload, but not against short circuit over the full length. '
+        'Install short-circuit protection P2 at the reduction point (434.2), or within 3 m of it '
+        'without branches/socket-outlets, installed to minimise short-circuit risk and away from '
+        'combustible material (434.2.1, figure 43.D.1). Alternative: limit S2 to ≤ $on m or increase S2.';
+  String get verjConclOverbelasting => isNL
+      ? 'BEVEILIGING TEGEN OVERBELASTING P2 NODIG'
+      : 'OVERLOAD PROTECTION P2 REQUIRED';
+  String verjConclOverbelastingTekst(String maxIn, String minS) => isNL
+      ? 'P1 voldoet niet aan bijlage 43.B voor S2. Plaats een beveiligingstoestel P2 met '
+        'In ≤ $maxIn A op het verjongingspunt (433.2.1). P2 mag verderop in de leiding als er tussen '
+        'O en P2 geen aftakkingen of contactdozen zijn én dat deel tegen kortsluiting is beveiligd '
+        '(433.2.2 a, figuur 43.C.1) of ≤ 3 m lang is, kortsluitvast en brandveilig aangelegd '
+        '(433.2.2 b, figuur 43.C.2). Zonder P2 is minimaal S2 = $minS mm² nodig.'
+      : 'P1 does not satisfy Annex 43.B for S2. Install a protective device P2 with '
+        'In ≤ $maxIn A at the reduction point (433.2.1). P2 may be located further along the circuit '
+        'if there are no branches or socket-outlets between O and P2 and that part is protected against '
+        'short circuit (433.2.2 a, figure 43.C.1) or is ≤ 3 m long and installed to minimise '
+        'short-circuit and fire risk (433.2.2 b, figure 43.C.2). Without P2, at least S2 = $minS mm² is required.';
+  String get verjOpmerking => isNL
+      ? 'Let op: de plaatsingsvrijheden van 433.2.2, 433.3 en 434.2.1 gelden niet in ruimten met '
+        'brand- of explosiegevaar, en in IT-stelsels alleen onder de voorwaarden van 433.3.2.1.'
+      : 'Note: the placement allowances of 433.2.2, 433.3 and 434.2.1 do not apply in locations with '
+        'fire or explosion risk, and in IT systems only under the conditions of 433.3.2.1.';
+  String get lblVerjActief => isNL
+      ? 'Verjonging meenemen in eindoordeel en rapport'
+      : 'Include reduction in assessment and report';
+  String get verjUitgeschakeld => isNL
+      ? 'Verjonging staat uit. De ingevoerde waarden blijven bewaard.'
+      : 'Reduction is switched off. The entered values are kept.';
+  String get rapportVerjonging => isNL
+      ? 'VERJONGING  (NEN 1010 433 / 434, bijlage 43.B / 43.D)'
+      : 'CABLE SIZE REDUCTION  (NEN 1010 433 / 434, Annex 43.B / 43.D)';
+  String get figuur43D2Titel => isNL
+      ? 'Figuur 43.D.2 (schematisch) — kortsluitbeveiliging P1 aan de voedende zijde van '
+        'aftakking S2: toelaatbaar gebied is driehoek BON; S2 groen = binnen ON, rood = te lang.'
+      : 'Figure 43.D.2 (schematic) — short-circuit device P1 on the supply side of branch S2: '
+        'permitted area is triangle BON; S2 green = within ON, red = too long.';
+  String get rapportFiguur43D2 => isNL
+      ? 'Figuur 43.D.2 (schematisch) — driehoeksregel, toelaatbaar gebied = driehoek BON'
+      : 'Figure 43.D.2 (schematic) — triangle rule, permitted area = triangle BON';
 }

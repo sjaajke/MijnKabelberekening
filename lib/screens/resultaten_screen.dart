@@ -29,8 +29,10 @@ import '../data/materiaal_data.dart';
 import '../berekening/rapport.dart';
 import '../berekening/pdf_rapport.dart';
 import '../berekening/excel_rapport.dart';
+import '../berekening/verjonging.dart';
 import '../widgets/sectie_card.dart';
 import '../widgets/invoer_rij.dart';
+import 'verjonging_screen.dart';
 
 class ResultatenScreen extends StatelessWidget {
   const ResultatenScreen({super.key});
@@ -72,6 +74,7 @@ class ResultatenScreen extends StatelessWidget {
           ],
           if (res.fouten.isNotEmpty) _foutMeldingen(context, res, l10n),
           if (res.waarschuwingen.isNotEmpty) _waarschuwingen(context, res, l10n),
+          if (res.kabel != null) _verjongingKnop(context, l10n),
           _opslaanKnop(context, l10n),
           _kopieerKnop(context, res, l10n),
           _pdfKnop(context, res, l10n),
@@ -79,6 +82,34 @@ class ResultatenScreen extends StatelessWidget {
           const SizedBox(height: 24),
         ],
       ),
+    );
+  }
+
+  // ── VERJONGEN (NEN 1010 bijlage 43.B) ─────────────────────────────────────
+  Widget _verjongingKnop(BuildContext context, AppLocalizations l10n) {
+    final prov = context.watch<BerekeningProvider>();
+    void open() => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const VerjongingScreen()),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(children: [
+        SchakelaarRij(
+          label: l10n.lblVerjActief,
+          waarde: prov.verjongingVoorRapport != null,
+          onChanged: (aan) {
+            prov.setVerjongingActief(aan);
+            // Nog niets ingevoerd: eerst de gegevens laten invullen.
+            if (aan && prov.verjonging == null) open();
+          },
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.unfold_less),
+          label: Text(l10n.verjongingKnop),
+          onPressed: open,
+        ),
+      ]),
     );
   }
 
@@ -139,28 +170,58 @@ class ResultatenScreen extends StatelessWidget {
 
   // ── EINDOORDEEL ────────────────────────────────────────────────────────────
   Widget _eindoordeel(BuildContext ctx, Resultaten r, AppLocalizations l10n) {
-    final ok = r.voldoet;
+    // Zelfde oordeel als in het rapport: een meegenomen verjonging telt mee.
+    final v = ctx.watch<BerekeningProvider>().verjongingVoorRapport;
+    final rv = v == null ? null : Verjonging.bereken(v);
+    final conclusie = rv?.conclusie;
+    final afkeur = rv == null ? null : verjongingAfkeurTekst(rv, l10n);
+    final spanningOk = rv?.okSpanningsval != false;
+    final ok = r.voldoet && afkeur == null;
+    final afwijking =
+        r.voldoet && spanningOk && conclusie == VerjongingConclusie.afwijkingDrieMeter;
+    // Oranje: geen harde afkeur, maar ook geen "voldoet".
+    final onvolledig = afwijking ||
+        r.voldoet && spanningOk && conclusie == VerjongingConclusie.nietVolledigGetoetst;
     final cs = Theme.of(ctx).colorScheme;
     final isDark = Theme.of(ctx).brightness == Brightness.dark;
     final kleur = ok
         ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
-        : cs.onErrorContainer;
+        : onvolledig
+            ? (isDark ? Colors.orange.shade200 : Colors.orange.shade900)
+            : cs.onErrorContainer;
     final bg = ok
         ? (isDark ? Colors.green.shade900 : Colors.green.shade50)
-        : cs.errorContainer;
+        : onvolledig
+            ? (isDark ? Colors.orange.shade900 : Colors.orange.shade50)
+            : cs.errorContainer;
     return Card(
       color: bg,
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(children: [
-          Icon(ok ? Icons.check_circle : Icons.cancel, color: kleur, size: 32),
+          Icon(
+              ok
+                  ? Icons.check_circle
+                  : (onvolledig ? Icons.help_outline : Icons.cancel),
+              color: kleur,
+              size: 32),
           const Flexible(child: SizedBox(width: 12)),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(ok ? l10n.eindVoldoet : l10n.eindGefaald,
+              Text(
+                  ok
+                      ? l10n.eindVoldoet
+                      : afwijking
+                          ? l10n.eindAfwijking
+                          : (onvolledig
+                              ? l10n.eindOnvolledig
+                              : l10n.eindGefaald),
                   style: TextStyle(
                       fontWeight: FontWeight.bold, color: kleur, fontSize: 15)),
+              if (afkeur != null)
+                Text('${l10n.verjEindLabel}: $afkeur',
+                    style: TextStyle(color: kleur, fontSize: 13)),
               if (r.kabel != null) ...[
                 Text(
                   r.nParallel > 1
@@ -839,8 +900,9 @@ class ResultatenScreen extends StatelessWidget {
         icon: const Icon(Icons.copy),
         label: Text(l10n.btnRapportKopieren),
         onPressed: () {
-          final inv = ctx.read<BerekeningProvider>().invoer;
-          final tekst = berekeningRapportTekst(inv, r, l10n);
+          final prov = ctx.read<BerekeningProvider>();
+          final tekst = berekeningRapportTekst(prov.invoer, r, l10n,
+              verjonging: prov.verjongingVoorRapport);
           Clipboard.setData(ClipboardData(text: tekst));
           ScaffoldMessenger.of(ctx).showSnackBar(
             SnackBar(content: Text(l10n.snackRapportGekopieerd)),
@@ -858,11 +920,12 @@ class ResultatenScreen extends StatelessWidget {
         icon: const Icon(Icons.picture_as_pdf_outlined),
         label: Text(l10n.btnRapportPdf),
         onPressed: () async {
-          final inv = ctx.read<BerekeningProvider>().invoer;
-          final pdfBytes = await berekeningRapportPdf(inv, r, l10n);
+          final prov = ctx.read<BerekeningProvider>();
+          final pdfBytes = await berekeningRapportPdf(prov.invoer, r, l10n,
+              verjonging: prov.verjongingVoorRapport);
           await Printing.sharePdf(
             bytes: pdfBytes,
-            filename: 'kabelberekening.pdf',
+            filename: rapportBestandsnaam(prov.invoer.naam, 'pdf'),
           );
         },
       ),
@@ -877,13 +940,17 @@ class ResultatenScreen extends StatelessWidget {
         icon: const Icon(Icons.table_chart_outlined),
         label: Text(l10n.btnRapportExcel),
         onPressed: () async {
-          final inv = ctx.read<BerekeningProvider>().invoer;
-          final excelBytes = berekeningRapportExcel(inv, r, l10n);
+          final prov = ctx.read<BerekeningProvider>();
+          final excelBytes = berekeningRapportExcel(prov.invoer, r, l10n,
+              verjonging: prov.verjongingVoorRapport);
+          final bestandsnaam = rapportBestandsnaam(prov.invoer.naam, 'xlsx');
           await SharePlus.instance.share(ShareParams(
+            // XFile.name wordt buiten web genegeerd; deze naam niet.
+            fileNameOverrides: [bestandsnaam],
             files: [
               XFile.fromData(
                 excelBytes,
-                name: 'kabelberekening.xlsx',
+                name: bestandsnaam,
                 mimeType:
                     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
               ),

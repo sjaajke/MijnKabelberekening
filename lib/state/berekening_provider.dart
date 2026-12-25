@@ -20,13 +20,41 @@ import '../models/gebruiker.dart';
 import '../models/invoer.dart';
 import '../models/resultaten.dart';
 import '../berekening/ontwerper.dart';
+import '../berekening/verjonging.dart';
 
 class BerekeningProvider extends ChangeNotifier {
   Invoer _invoer = Invoer.standaard();
   Resultaten? _resultaten;
   bool _isBoomModus = false;
 
+  VerjongingInvoer? _verjonging;
+  bool _verjongingInRapport = true;
+
   Invoer get invoer => _invoer;
+
+  /// Laatst ingevoerde verjongingsparameters (null = toets nooit geopend).
+  /// Wordt bij elke wijziging van de hoofdinvoer bijgewerkt
+  /// ([VerjongingInvoer.volgBasis]); de basis is altijd de huidige [invoer].
+  VerjongingInvoer? get verjonging => _verjonging?.volgBasis(_invoer);
+  bool get verjongingInRapport => _verjongingInRapport;
+
+  /// Verjongingstoets die in de rapporten (kopie, PDF, Excel) wordt opgenomen.
+  VerjongingInvoer? get verjongingVoorRapport =>
+      _verjongingInRapport ? verjonging : null;
+
+  void setVerjonging(VerjongingInvoer v, {required bool inRapport}) {
+    _verjonging = v;
+    _verjongingInRapport = inRapport;
+    notifyListeners();
+  }
+
+  /// Zet een eerder ingevoerde verjonging aan of uit; de waarden blijven staan.
+  void setVerjongingActief(bool actief) {
+    if (_verjongingInRapport == actief) return;
+    _verjongingInRapport = actief;
+    notifyListeners();
+  }
+
   Resultaten? get resultaten => _resultaten;
   bool get heeftResultaten => _resultaten != null;
 
@@ -43,12 +71,14 @@ class BerekeningProvider extends ChangeNotifier {
   /// Slaat de nieuwe invoer op en voert de berekening altijd opnieuw uit.
   /// Eén notifyListeners() zodat het scherm altijd ververst.
   void berekenMet(Invoer nieuw) {
+    _verjonging = _verjonging?.volgBasis(nieuw);
     _invoer = nieuw;
     _resultaten = KabelOntwerper(_invoer).bereken();
     notifyListeners();
   }
 
   void updateInvoer(Invoer nieuw) {
+    _verjonging = _verjonging?.volgBasis(nieuw);
     _invoer = nieuw;
     _resultaten = null;
     notifyListeners();
@@ -56,12 +86,14 @@ class BerekeningProvider extends ChangeNotifier {
 
   void reset() {
     _invoer = Invoer.standaard();
+    _verjonging = null;
     _resultaten = null;
     notifyListeners();
   }
 
   /// Past de preset van de actieve gebruiker toe als startwaarden.
   void resetMetPreset(GebruikerPreset preset) {
+    _verjonging = null;
     _invoer = Invoer.standaard().copyWith(
       systeem: preset.systeem,
       spanningV: preset.spanningV,

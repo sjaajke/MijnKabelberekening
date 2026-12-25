@@ -30,6 +30,7 @@ import 'projecten_screen.dart';
 import 'resultaten_screen.dart';
 import 'handleiding_screen.dart';
 import 'uitleg_screen.dart';
+import 'verjonging_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -105,6 +106,15 @@ Widget _projectenKnop(BuildContext context) => IconButton(
       onPressed: () => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const ProjectenScreen()),
+      ),
+    );
+
+Widget _verjongingKnop(BuildContext context) => IconButton(
+      icon: const Icon(Icons.unfold_less),
+      tooltip: context.l10n.navVerjonging,
+      onPressed: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const VerjongingScreen()),
       ),
     );
 
@@ -197,6 +207,7 @@ class _BreedLayout extends StatelessWidget {
           _uitlegKnop(context),
           _correctiefactorenKnop(context),
           _catalogusKnop(context),
+          _verjongingKnop(context),
           _boomKnop(context),
           _projectenKnop(context),
         ],
@@ -241,6 +252,7 @@ class _SmalLayout extends StatelessWidget {
           _uitlegKnop(context),
           _correctiefactorenKnop(context),
           _catalogusKnop(context),
+          _verjongingKnop(context),
           _projectenKnop(context),
         ],
         bottom: TabBar(

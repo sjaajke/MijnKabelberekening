@@ -22,15 +22,18 @@ import '../models/invoer.dart';
 import '../models/kabel_boom.dart';
 import '../models/resultaten.dart';
 import 'rapport.dart';
+import 'verjonging.dart';
 
 /// Genereert een Excel-werkblad (.xlsx) voor één kabelberekening. Hergebruikt
 /// dezelfde tekstgeneratie als het PDF/kopieer-rapport, zodat alle drie
 /// exportvormen altijd dezelfde inhoud tonen.
-Uint8List berekeningRapportExcel(Invoer inv, Resultaten r, AppLocalizations l10n) {
+Uint8List berekeningRapportExcel(Invoer inv, Resultaten r, AppLocalizations l10n,
+    {VerjongingInvoer? verjonging}) {
   final excel = Excel.createExcel();
   final standaardNaam = excel.getDefaultSheet()!;
   excel.rename(standaardNaam, 'Berekening');
-  _schrijfTekstAlsRijen(excel['Berekening'], berekeningRapportTekst(inv, r, l10n));
+  _schrijfTekstAlsRijen(excel['Berekening'],
+      berekeningRapportTekst(inv, r, l10n, verjonging: verjonging));
   return Uint8List.fromList(excel.encode()!);
 }
 

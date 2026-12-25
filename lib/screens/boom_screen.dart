@@ -299,18 +299,21 @@ class _BoomScreenState extends State<BoomScreen> {
     final pdfBytes = await boomRapportPdf(boom, l10n);
     await Printing.sharePdf(
       bytes: pdfBytes,
-      filename: '${boom.naam}.pdf',
+      filename: rapportBestandsnaam(boom.naam, 'pdf'),
     );
   }
 
   Future<void> _excelRapport(BuildContext ctx, KabelBoom boom) async {
     final l10n = AppLocalizations(ctx.read<LanguageProvider>().locale);
     final excelBytes = boomRapportExcel(boom, l10n);
+    final bestandsnaam = rapportBestandsnaam(boom.naam, 'xlsx');
     await SharePlus.instance.share(ShareParams(
+      // XFile.name wordt buiten web genegeerd; deze naam niet.
+      fileNameOverrides: [bestandsnaam],
       files: [
         XFile.fromData(
           excelBytes,
-          name: '${boom.naam}.xlsx',
+          name: bestandsnaam,
           mimeType:
               'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ),
