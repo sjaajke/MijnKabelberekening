@@ -21,6 +21,7 @@ import '../l10n/app_localizations.dart';
 import '../state/gebruikers_provider.dart';
 import '../state/language_provider.dart';
 import '../state/theme_provider.dart';
+import '../widgets/app_versie.dart';
 import 'boom_screen.dart';
 import 'catalogus_screen.dart';
 import 'correctiefactoren_screen.dart';
@@ -187,6 +188,76 @@ Widget _themaKnop(BuildContext context) {
   );
 }
 
+/// Menu met de knoppen die op een smal scherm niet in de AppBar passen.
+class _MeerMenu extends StatelessWidget {
+  const _MeerMenu();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = context.watch<ThemeProvider>();
+    final lang = context.watch<LanguageProvider>();
+    final isNL = lang.locale.languageCode == 'nl';
+
+    PopupMenuItem<VoidCallback> item(
+            IconData icoon, String tekst, VoidCallback actie) =>
+        PopupMenuItem(
+          value: actie,
+          child: ListTile(
+            leading: Icon(icoon),
+            title: Text(tekst),
+            contentPadding: EdgeInsets.zero,
+          ),
+        );
+
+    PopupMenuItem<VoidCallback> pagina(
+            IconData icoon, String tekst, Widget scherm) =>
+        item(
+          icoon,
+          tekst,
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => scherm),
+          ),
+        );
+
+    return PopupMenuButton<VoidCallback>(
+      icon: const Icon(Icons.more_vert),
+      tooltip: l10n.navMeer,
+      onSelected: (actie) => actie(),
+      itemBuilder: (_) => [
+        pagina(Icons.unfold_less, l10n.navVerjonging, const VerjongingScreen()),
+        pagina(Icons.account_tree_outlined, l10n.navBoomberekening,
+            const BoomScreen()),
+        pagina(Icons.table_chart_outlined, l10n.navKabelcatalogus,
+            const CatalogusScreen()),
+        pagina(Icons.calculate_outlined, l10n.navCorrectiefactoren,
+            const CorrectiefactorenScreen()),
+        pagina(Icons.menu_book_outlined, l10n.navBerekeningswijze,
+            const UitlegScreen()),
+        pagina(
+            Icons.help_outline, l10n.navHandleiding, const HandleidingScreen()),
+        const PopupMenuDivider(),
+        item(
+          theme.isDark ? Icons.light_mode : Icons.dark_mode,
+          isNL
+              ? (theme.isDark ? 'Licht thema' : 'Donker thema')
+              : (theme.isDark ? 'Light theme' : 'Dark theme'),
+          theme.toggle,
+        ),
+        item(
+          Icons.language,
+          isNL ? 'English' : 'Nederlands',
+          () => lang.setLocale(Locale(isNL ? 'en' : 'nl')),
+        ),
+        const PopupMenuDivider(),
+        pagina(Icons.privacy_tip_outlined, l10n.privacyTitel,
+            const PrivacyScreen()),
+      ],
+    );
+  }
+}
+
 // ── BREED (iPad landscape / desktop) ─────────────────────────────────────────
 class _BreedLayout extends StatelessWidget {
   const _BreedLayout();
@@ -196,7 +267,14 @@ class _BreedLayout extends StatelessWidget {
     final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.appTitle),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.appTitle, overflow: TextOverflow.ellipsis),
+            const AppVersie(),
+          ],
+        ),
         centerTitle: false,
         actions: [
           const _GebruikerKnop(),
@@ -243,17 +321,12 @@ class _SmalLayout extends StatelessWidget {
       appBar: AppBar(
         title: Text(l10n.appTitleShort),
         centerTitle: false,
+        // Op een telefoon passen alleen de belangrijkste knoppen naast de titel;
+        // de rest staat in het menu.
         actions: [
           const _GebruikerKnop(),
-          _themaKnop(context),
-          _taalKnop(context),
-          _privacyKnop(context),
-          _handleidingKnop(context),
-          _uitlegKnop(context),
-          _correctiefactorenKnop(context),
-          _catalogusKnop(context),
-          _verjongingKnop(context),
           _projectenKnop(context),
+          const _MeerMenu(),
         ],
         bottom: TabBar(
           tabs: [
@@ -262,10 +335,24 @@ class _SmalLayout extends StatelessWidget {
           ],
         ),
       ),
-      body: const TabBarView(
+      // Versie onderaan: naast de titel is op een telefoon geen ruimte.
+      body: const Column(
         children: [
-          InvoerScreen(),
-          ResultatenScreen(),
+          Expanded(
+            child: TabBarView(
+              children: [
+                InvoerScreen(),
+                ResultatenScreen(),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: AppVersie(),
+            ),
+          ),
         ],
       ),
     );

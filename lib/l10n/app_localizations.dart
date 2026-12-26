@@ -555,6 +555,7 @@ class AppLocalizations {
           'Email: support@inspectieportal.nl';
 
   // ── PROJECTEN ─────────────────────────────────────────────────────────────
+  String get navMeer => isNL ? 'Meer' : 'More';
   String get navProjecten => isNL ? 'Projecten' : 'Projects';
   String get projectenLeeg => isNL
       ? 'Geen projecten\nMaak een project aan om\nberekeningen op te slaan.'

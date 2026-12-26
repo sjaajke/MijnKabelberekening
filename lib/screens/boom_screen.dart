@@ -45,6 +45,10 @@ class BoomScreen extends StatefulWidget {
   State<BoomScreen> createState() => _BoomScreenState();
 }
 
+/// Onder deze breedte passen boom, invoer en resultaten niet naast elkaar en
+/// toont het scherm óf de boom, óf de gekozen leiding met tabbladen.
+const _minBreedteNaastElkaar = 1000.0;
+
 class _BoomScreenState extends State<BoomScreen> {
   late void Function() _berekeningListener;
   late BerekeningProvider _berekeningProvider;
@@ -65,6 +69,14 @@ class _BoomScreenState extends State<BoomScreen> {
     super.initState();
     _berekeningListener = _onBerekeningChange;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Is er nog een leiding gekozen, laad dan eerst haar eigen invoer. Anders
+      // zou de laatste losse berekening als die leiding worden opgeslagen.
+      final boomP = context.read<BoomProvider>();
+      final actief = boomP.actiefNode;
+      if (actief != null) {
+        _berekeningProvider.berekenMet(boomP.invoerVoorNode(actief.id));
+      }
       _berekeningProvider.addListener(_berekeningListener);
       _berekeningProvider.setIsBoomModus(true);
     });
@@ -182,7 +194,43 @@ class _BoomScreenState extends State<BoomScreen> {
     );
   }
 
+  Future<void> _verwijderBoom(
+      BuildContext ctx, BoomProvider boomP, KabelBoom boom) async {
+    final ok = await showDialog<bool>(
+      context: ctx,
+      builder: (dlgCtx) => AlertDialog(
+        title: Text(_l10n.btnVerwijderBoom),
+        content: Text(boom.naam),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dlgCtx, false),
+            child: const Text('Annuleren'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dlgCtx, true),
+            child: const Text('Verwijderen'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await boomP.verwijderBoom();
+  }
+
   // ── Build ─────────────────────────────────────────────────────────────────
+
+  bool _isSmal(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < _minBreedteNaastElkaar;
+
+  PopupMenuItem<VoidCallback> _menuItem(
+          IconData icoon, String tekst, VoidCallback actie) =>
+      PopupMenuItem(
+        value: actie,
+        child: ListTile(
+          leading: Icon(icoon),
+          title: Text(tekst),
+          contentPadding: EdgeInsets.zero,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -190,83 +238,128 @@ class _BoomScreenState extends State<BoomScreen> {
     final boomP = context.watch<BoomProvider>();
     final boom = boomP.boom;
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(boom != null
-              ? '${l10n.titBoomScreen}: ${boom.naam}'
-              : l10n.titBoomScreen),
-          actions: [
-            if (boom != null) ...[
-              IconButton(
-                icon: const Icon(Icons.stacked_bar_chart),
-                tooltip: l10n.tooltipSpanningsverliesOverzicht,
-                onPressed: () => _toonSpanningsverliesOverzicht(context, boomP),
-              ),
-              IconButton(
-                icon: const Icon(Icons.refresh),
-                tooltip: l10n.btnHerberekenAlles,
-                onPressed: () => boomP.herberekenAlles(),
-              ),
-              IconButton(
-                icon: const Icon(Icons.save_outlined),
-                tooltip: l10n.boomSlaOpInProject,
-                onPressed: () => _slaOpInProject(context, boom),
-              ),
-              IconButton(
-                icon: const Icon(Icons.copy_outlined),
-                tooltip: l10n.btnRapportKopieren,
-                onPressed: () => _kopieerRapport(context, boom),
-              ),
-              IconButton(
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                tooltip: l10n.btnRapportPdf,
-                onPressed: () => _pdfRapport(context, boom),
-              ),
-              IconButton(
-                icon: const Icon(Icons.table_chart_outlined),
-                tooltip: l10n.btnRapportExcel,
-                onPressed: () => _excelRapport(context, boom),
-              ),
-              IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                tooltip: l10n.boomHernoemen,
-                onPressed: () => _hernoemBoom(context, boomP, boom),
-              ),
-              IconButton(
-                icon: const Icon(Icons.delete_outline),
-                tooltip: l10n.btnVerwijderBoom,
-                onPressed: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text(l10n.btnVerwijderBoom),
-                      content: Text(boom.naam),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('Annuleren'),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('Verwijderen'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (ok == true) await boomP.verwijderBoom();
-                },
-              ),
-            ],
-          ],
+    final smal = _isSmal(context);
+    // Op een smal scherm vervangt de gekozen leiding de boom.
+    final detailNode = smal ? boomP.actiefNode : null;
+
+    final acties = <(IconData, String, VoidCallback)>[
+      if (boom != null && detailNode == null) ...[
+        (
+          Icons.stacked_bar_chart,
+          l10n.tooltipSpanningsverliesOverzicht,
+          () => _toonSpanningsverliesOverzicht(context, boomP),
         ),
-        body: boom == null
-            ? _geenBoom(l10n)
-            : _boomLayout(context, boomP, boom),
+        (Icons.refresh, l10n.btnHerberekenAlles, boomP.herberekenAlles),
+        (
+          Icons.save_outlined,
+          l10n.boomSlaOpInProject,
+          () => _slaOpInProject(context, boom),
+        ),
+        (
+          Icons.copy_outlined,
+          l10n.btnRapportKopieren,
+          () => _kopieerRapport(context, boom),
+        ),
+        (
+          Icons.picture_as_pdf_outlined,
+          l10n.btnRapportPdf,
+          () => _pdfRapport(context, boom),
+        ),
+        (
+          Icons.table_chart_outlined,
+          l10n.btnRapportExcel,
+          () => _excelRapport(context, boom),
+        ),
+        (
+          Icons.edit_outlined,
+          l10n.boomHernoemen,
+          () => _hernoemBoom(context, boomP, boom),
+        ),
+        (
+          Icons.delete_outline,
+          l10n.btnVerwijderBoom,
+          () => _verwijderBoom(context, boomP, boom),
+        ),
+      ],
+    ];
+    final aantalKnoppen = smal ? 2 : acties.length;
+
+    final String titel;
+    if (detailNode != null) {
+      titel = detailNode.naam;
+    } else if (boom == null) {
+      titel = l10n.titBoomScreen;
+    } else {
+      titel = smal ? boom.naam : '${l10n.titBoomScreen}: ${boom.naam}';
+    }
+
+    return PopScope(
+      // Vanuit een leiding gaat terug eerst naar de boom.
+      canPop: detailNode == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) boomP.setActiefNode(null);
+      },
+      child: DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(titel),
+            actions: [
+              for (final (icoon, tekst, actie) in acties.take(aantalKnoppen))
+                IconButton(
+                  icon: Icon(icoon),
+                  tooltip: tekst,
+                  onPressed: actie,
+                ),
+              if (acties.length > aantalKnoppen)
+                PopupMenuButton<VoidCallback>(
+                  icon: const Icon(Icons.more_vert),
+                  tooltip: l10n.navMeer,
+                  onSelected: (actie) => actie(),
+                  itemBuilder: (_) => [
+                    for (final (icoon, tekst, actie)
+                        in acties.skip(aantalKnoppen))
+                      _menuItem(icoon, tekst, actie),
+                  ],
+                ),
+            ],
+          ),
+          body: boom == null
+              ? _geenBoom(l10n)
+              : detailNode != null
+                  ? _leidingTabs(l10n, detailNode.id)
+                  : smal
+                      ? _boomPaneel(context, boomP, boom)
+                      : _boomLayout(context, boomP, boom),
+        ),
       ),
     );
   }
+
+  /// Invoer en resultaten van één leiding in tabbladen (smal scherm).
+  /// De key zorgt dat elke leiding op het tabblad Invoer begint.
+  Widget _leidingTabs(AppLocalizations l10n, String nodeId) =>
+      DefaultTabController(
+        key: ValueKey(nodeId),
+        length: 2,
+        child: Column(
+          children: [
+            TabBar(
+              tabs: [
+                Tab(icon: const Icon(Icons.edit_note), text: l10n.tabInvoer),
+                Tab(
+                    icon: const Icon(Icons.assessment),
+                    text: l10n.tabResultaten),
+              ],
+            ),
+            const Expanded(
+              child: TabBarView(
+                children: [InvoerScreen(), ResultatenScreen()],
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _geenBoom(AppLocalizations l10n) => Center(
         child: Column(
@@ -396,7 +489,6 @@ class _BoomScreenState extends State<BoomScreen> {
         ],
       ),
     );
-    controller.dispose();
     if (nieuwNaam != null && nieuwNaam.isNotEmpty) {
       await boomP.hernoemBoom(nieuwNaam);
     }
@@ -428,11 +520,42 @@ class _BoomScreenState extends State<BoomScreen> {
         ],
       ),
     );
-    controller.dispose();
     if (nieuwNaam != null && nieuwNaam.isNotEmpty) {
       await boomP.hernoemNode(node.id, nieuwNaam);
     }
   }
+
+  /// Broninstellingen en de boom met leidingen.
+  Widget _boomPaneel(
+          BuildContext context, BoomProvider boomP, KabelBoom boom) =>
+      Material(
+        elevation: 1,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Bron-instellingen inline
+              _BronImpedantiePaneel(boom: boom),
+              const Divider(height: 1),
+              // Boom-nodes
+              ...boomP
+                  .rootNodes()
+                  .map((n) => _nodeItem(context, boomP, n, 0)),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 4),
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.add, size: 16),
+                  label: Text(context.l10n.btnVoegLeidingToe),
+                  onPressed: _voegRootToe,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      );
 
   Widget _boomLayout(
       BuildContext context, BoomProvider boomP, KabelBoom boom) {
@@ -443,34 +566,7 @@ class _BoomScreenState extends State<BoomScreen> {
         // ── Boom-paneel (links, instelbare breedte) ────────────────────────
         SizedBox(
           width: _boomBreedte,
-          child: Material(
-            elevation: 1,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Bron-instellingen inline
-                  _BronImpedantiePaneel(boom: boom),
-                  const Divider(height: 1),
-                  // Boom-nodes
-                  ...boomP
-                      .rootNodes()
-                      .map((n) => _nodeItem(context, boomP, n, 0)),
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 4),
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.add, size: 16),
-                      label: Text(context.l10n.btnVoegLeidingToe),
-                      onPressed: _voegRootToe,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-              ),
-            ),
-          ),
+          child: _boomPaneel(context, boomP, boom),
         ),
         // ── Sleepbare scheidingslijn ────────────────────────────────────────
         GestureDetector(
@@ -552,26 +648,44 @@ class _BoomScreenState extends State<BoomScreen> {
               : Text(context.l10n.lblNietBerekend,
                   style: const TextStyle(fontSize: 11, color: Colors.grey)),
           onTap: () => _selecteerNode(node.id),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.edit_outlined, size: 16),
-                tooltip: context.l10n.leidingHernoemen,
-                onPressed: () => _hernoemNode(context, boomP, node),
+          trailing: _isSmal(context)
+              ? PopupMenuButton<VoidCallback>(
+                  icon: const Icon(Icons.more_vert),
+                  tooltip: context.l10n.navMeer,
+                  onSelected: (actie) => actie(),
+                  itemBuilder: (_) => [
+                    _menuItem(
+                        Icons.account_tree_outlined,
+                        _l10n.btnVoegKindToe,
+                        () => _voegKindToe(node.id)),
+                    _menuItem(
+                        Icons.edit_outlined,
+                        _l10n.leidingHernoemen,
+                        () => _hernoemNode(context, boomP, node)),
+                    _menuItem(Icons.delete_outline, 'Verwijderen',
+                        () => _verwijderNode(node.id)),
+                  ],
+                )
+              : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    tooltip: context.l10n.leidingHernoemen,
+                    onPressed: () => _hernoemNode(context, boomP, node),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.account_tree_outlined, size: 16),
+                    tooltip: context.l10n.btnVoegKindToe,
+                    onPressed: () => _voegKindToe(node.id),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 16),
+                    tooltip: 'Verwijderen',
+                    onPressed: () => _verwijderNode(node.id),
+                  ),
+                ],
               ),
-              IconButton(
-                icon: const Icon(Icons.account_tree_outlined, size: 16),
-                tooltip: context.l10n.btnVoegKindToe,
-                onPressed: () => _voegKindToe(node.id),
-              ),
-              IconButton(
-                icon: const Icon(Icons.delete_outline, size: 16),
-                tooltip: 'Verwijderen',
-                onPressed: () => _verwijderNode(node.id),
-              ),
-            ],
-          ),
         ),
         // Kinderen recursief
         ...kinderen.map((k) => _nodeItem(context, boomP, k, depth + 1)),
@@ -623,10 +737,14 @@ class _BoomScreenState extends State<BoomScreen> {
     final l10n = AppLocalizations(ctx.read<LanguageProvider>().locale);
     final rijen = _cumulatiefVerlies(boomP);
     const limietPct = 5.0;
+    final smal = MediaQuery.sizeOf(ctx).width < 600;
+    final breedteSegment = smal ? 64.0 : 90.0;
+    final breedteCumulatief = smal ? 76.0 : 110.0;
 
     showDialog<void>(
       context: ctx,
       builder: (dlgCtx) => Dialog(
+        insetPadding: smal ? const EdgeInsets.all(12) : null,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620, maxHeight: 560),
           child: Column(
@@ -675,13 +793,13 @@ class _BoomScreenState extends State<BoomScreen> {
                           style: Theme.of(dlgCtx).textTheme.labelSmall),
                     ),
                     SizedBox(
-                      width: 90,
+                      width: breedteSegment,
                       child: Text(l10n.lblSegment,
                           style: Theme.of(dlgCtx).textTheme.labelSmall,
                           textAlign: TextAlign.right),
                     ),
                     SizedBox(
-                      width: 110,
+                      width: breedteCumulatief,
                       child: Text(l10n.lblCumulatief,
                           style: Theme.of(dlgCtx)
                               .textTheme
@@ -760,7 +878,7 @@ class _BoomScreenState extends State<BoomScreen> {
                                   ),
                                 ),
                                 SizedBox(
-                                  width: 90,
+                                  width: breedteSegment,
                                   child: heeftData && segV != null && segPct != null
                                       ? Text(
                                           '${segV.toStringAsFixed(1)} V\n${segPct.toStringAsFixed(2)} %',
@@ -775,7 +893,7 @@ class _BoomScreenState extends State<BoomScreen> {
                                         ),
                                 ),
                                 SizedBox(
-                                  width: 110,
+                                  width: breedteCumulatief,
                                   child: heeftData
                                       ? RichText(
                                           textAlign: TextAlign.right,

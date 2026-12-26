@@ -17,6 +17,7 @@
 
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/app_versie.dart';
 
 class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
@@ -102,12 +103,7 @@ class PrivacyScreen extends StatelessWidget {
               body: Text(l10n.privacy7Body),
             ),
             const SizedBox(height: 24),
-            Center(
-              child: Text(
-                'v1.0.0',
-                style: textTheme.bodySmall?.copyWith(color: colorScheme.outline),
-              ),
-            ),
+            const Center(child: AppVersie()),
             const SizedBox(height: 8),
           ],
         ),
